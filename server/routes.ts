@@ -4,21 +4,58 @@ import { Appointment, AppointmentStats } from "@shared/schema";
 
 const GOOGLE_SHEETS_URL = "https://script.google.com/macros/s/AKfycbx7eeoLFVNPZRwmB2Awnb4nBRuHFrJiDPsuExguF8CHPxXlnFGC3OqgeceLky6ki8Gx/exec";
 
-function parseExcelTime(excelTime: string): string {
+function parseExcelTime(excelTime: string): number | null {
   try {
+    if (!excelTime || excelTime.trim() === '') {
+      return null;
+    }
+    
+    // Try parsing as ISO date (Excel format: "1899-12-29T19:35:33.000Z")
     const date = new Date(excelTime);
-    const hours = date.getUTCHours();
-    const minutes = date.getUTCMinutes();
-    const seconds = date.getUTCSeconds();
+    if (!isNaN(date.getTime())) {
+      const hours = date.getUTCHours();
+      const minutes = date.getUTCMinutes();
+      const seconds = date.getUTCSeconds();
+      return hours * 60 + minutes + Math.round(seconds / 60);
+    }
     
-    const minutesTotal = hours * 60 + minutes + Math.round(seconds / 60);
-    const finalMinutes = minutesTotal % 60;
-    const finalHours = Math.floor(minutesTotal / 60);
+    // Try parsing as HH:MM:SS format
+    const timeMatch = excelTime.match(/(\d+):(\d+):(\d+)/);
+    if (timeMatch) {
+      const hours = parseInt(timeMatch[1], 10);
+      const minutes = parseInt(timeMatch[2], 10);
+      const seconds = parseInt(timeMatch[3], 10);
+      return hours * 60 + minutes + Math.round(seconds / 60);
+    }
     
-    return `${finalHours}:${finalMinutes.toString().padStart(2, '0')}`;
+    // Try parsing as decimal fraction of a day
+    const fraction = parseFloat(excelTime);
+    if (!isNaN(fraction) && fraction >= 0 && fraction < 1) {
+      // Convert fraction of day to minutes (1 day = 1440 minutes)
+      return Math.round(fraction * 1440);
+    }
+    
+    return null;
   } catch (error) {
-    return "0:00";
+    return null;
   }
+}
+
+function formatDuration(totalMinutes: number): string {
+  // Round to nearest minute first
+  const roundedMinutes = Math.round(totalMinutes);
+  
+  // Calculate hours and minutes, handling overflow
+  let hours = Math.floor(roundedMinutes / 60);
+  let minutes = roundedMinutes % 60;
+  
+  // Handle the edge case where rounding causes 60 minutes
+  if (minutes === 60) {
+    hours += 1;
+    minutes = 0;
+  }
+  
+  return `${hours}:${minutes.toString().padStart(2, '0')}`;
 }
 
 function processAppointmentsData(rawData: any[][]): { appointments: Appointment[], stats: AppointmentStats } {
@@ -41,16 +78,14 @@ function processAppointmentsData(rawData: any[][]): { appointments: Appointment[
   const cancelledCount = appointments.filter(a => a.status === "Cancelled").length;
   const notConfirmedCount = appointments.filter(a => a.status === "Not Confirmed").length;
   
-  const callDurations = appointments.map(a => {
-    const duration = parseExcelTime(a.callDuration);
-    const [hours, minutes] = duration.split(':').map(Number);
-    return hours * 60 + minutes;
-  });
+  const callDurations = appointments
+    .map(a => parseExcelTime(a.callDuration))
+    .filter((duration): duration is number => duration !== null);
   
-  const avgDurationMinutes = callDurations.reduce((a, b) => a + b, 0) / callDurations.length;
-  const avgHours = Math.floor(avgDurationMinutes / 60);
-  const avgMinutes = Math.round(avgDurationMinutes % 60);
-  const averageCallDuration = `${avgHours}:${avgMinutes.toString().padStart(2, '0')}`;
+  const avgDurationMinutes = callDurations.length > 0 
+    ? callDurations.reduce((a, b) => a + b, 0) / callDurations.length 
+    : 0;
+  const averageCallDuration = formatDuration(avgDurationMinutes);
   
   const callHours = appointments.map(a => {
     try {
