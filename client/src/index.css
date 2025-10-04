@@ -1,0 +1,142 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: hsl(220, 20%, 97%);
+  --foreground: hsl(220, 15%, 15%);
+  --card: hsl(0, 0%, 100%);
+  --card-foreground: hsl(220, 15%, 15%);
+  --popover: hsl(0, 0%, 100%);
+  --popover-foreground: hsl(220, 15%, 15%);
+  --primary: hsl(262, 70%, 58%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(180, 65%, 52%);
+  --secondary-foreground: hsl(0, 0%, 100%);
+  --muted: hsl(220, 15%, 92%);
+  --muted-foreground: hsl(220, 10%, 45%);
+  --accent: hsl(15, 85%, 62%);
+  --accent-foreground: hsl(0, 0%, 100%);
+  --destructive: hsl(0, 72%, 51%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --border: hsl(220, 15%, 88%);
+  --input: hsl(220, 15%, 88%);
+  --ring: hsl(262, 70%, 58%);
+  --chart-1: hsl(262, 70%, 58%);
+  --chart-2: hsl(180, 65%, 52%);
+  --chart-3: hsl(15, 85%, 62%);
+  --chart-4: hsl(280, 60%, 65%);
+  --chart-5: hsl(45, 90%, 60%);
+  --radius: 0.75rem;
+  --font-sans: "Inter", "var(--font-sans)";
+  --font-mono: "JetBrains Mono", "var(--font-mono)";
+}
+
+.dark {
+  --background: hsl(220, 15%, 8%);
+  --foreground: hsl(220, 10%, 85%);
+  --card: hsl(220, 15%, 12%);
+  --card-foreground: hsl(220, 10%, 85%);
+  --popover: hsl(220, 15%, 12%);
+  --popover-foreground: hsl(220, 10%, 85%);
+  --primary: hsl(262, 70%, 58%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(180, 65%, 52%);
+  --secondary-foreground: hsl(0, 0%, 100%);
+  --muted: hsl(220, 15%, 18%);
+  --muted-foreground: hsl(220, 10%, 55%);
+  --accent: hsl(15, 85%, 62%);
+  --accent-foreground: hsl(0, 0%, 100%);
+  --destructive: hsl(0, 72%, 51%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --border: hsl(220, 15%, 22%);
+  --input: hsl(220, 15%, 22%);
+  --ring: hsl(262, 70%, 58%);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    touch-action: pan-y;
+  }
+}
+
+@layer utilities {
+  .gradient-bg {
+    background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--secondary)) 100%);
+  }
+  
+  .gradient-text {
+    background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--secondary)) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  
+  .card-hover {
+    transition: all 0.2s ease;
+  }
+  
+  .card-hover:active {
+    transform: scale(0.98);
+  }
+  
+  .upload-zone {
+    border: 2px dashed hsl(var(--border));
+    transition: all 0.3s ease;
+  }
+  
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: hsl(var(--primary));
+    background: hsl(var(--primary) / 0.05);
+  }
+  
+  .chart-bar {
+    transition: all 0.3s ease;
+  }
+  
+  .chart-bar:hover {
+    opacity: 0.8;
+  }
+  
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    background: hsl(var(--card));
+    border-top: 1px solid hsl(var(--border));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  
+  .safe-bottom {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+  
+  @keyframes slideUp {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  
+  .animate-slide-up {
+    animation: slideUp 0.3s ease-out forwards;
+  }
+  
+  .stat-number {
+    font-variant-numeric: tabular-nums;
+  }
+}
