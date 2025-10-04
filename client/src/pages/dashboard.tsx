@@ -1,153 +1,303 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import FileUpload from "@/components/FileUpload";
-import QuickStats from "@/components/QuickStats";
-import KeyInsights from "@/components/KeyInsights";
-import TrendChart from "@/components/TrendChart";
-import DistributionChart from "@/components/DistributionChart";
-import ColorTrends from "@/components/ColorTrends";
-import Timeline from "@/components/Timeline";
-import ExportSection from "@/components/ExportSection";
-import BottomNavigation from "@/components/BottomNavigation";
-import { Dataset, Insight } from "@shared/schema";
-import { MoreVertical } from "lucide-react";
+import { Appointment, AppointmentStats } from "@shared/schema";
+import { 
+  Phone, 
+  CheckCircle, 
+  Clock, 
+  TrendingUp,
+  Calendar,
+  Filter,
+  ArrowUpDown
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Tooltip } from "recharts";
 
 export default function Dashboard() {
-  const [currentDataset, setCurrentDataset] = useState<Dataset | null>(null);
-  const [activeNav, setActiveNav] = useState("home");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
-  const { data: datasets, isLoading: datasetsLoading } = useQuery<Dataset[]>({
-    queryKey: ['/api/datasets'],
+  const { data, isLoading } = useQuery<{ appointments: Appointment[], stats: AppointmentStats }>({
+    queryKey: ['/api/appointments'],
   });
 
-  const { data: insights, isLoading: insightsLoading } = useQuery<Insight[]>({
-    queryKey: ['/api/insights'],
-  });
+  const appointments = data?.appointments || [];
+  const stats = data?.stats;
 
-  // Use the most recent dataset if available
-  useEffect(() => {
-    if (datasets && datasets.length > 0 && !currentDataset) {
-      setCurrentDataset(datasets[0]);
-    }
-  }, [datasets, currentDataset]);
-
-  const handleFileUploaded = (dataset: Dataset) => {
-    setCurrentDataset(dataset);
-  };
-
-  // Add intersection observer for smooth animations
-  useEffect(() => {
-    const observerOptions = {
-      threshold: 0.1,
-      rootMargin: '0px 0px -50px 0px'
-    };
-
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('animate-slide-up');
-        }
-      });
-    }, observerOptions);
-
-    document.querySelectorAll('section').forEach(section => {
-      observer.observe(section);
+  const filteredAppointments = appointments
+    .filter(apt => statusFilter === "all" || apt.status === statusFilter)
+    .sort((a, b) => {
+      const dateA = new Date(a.callDateTime).getTime();
+      const dateB = new Date(b.callDateTime).getTime();
+      return sortOrder === "desc" ? dateB - dateA : dateA - dateB;
     });
 
-    return () => observer.disconnect();
-  }, []);
+  const statusColors: { [key: string]: string } = {
+    "Confirmed": "hsl(var(--chart-2))",
+    "Not Confirmed": "hsl(var(--chart-3))",
+    "Cancelled": "hsl(var(--destructive))",
+  };
+
+  const statusData = [
+    { name: "Confirmed", value: stats?.confirmedCount || 0, color: statusColors["Confirmed"] },
+    { name: "Not Confirmed", value: stats?.notConfirmedCount || 0, color: statusColors["Not Confirmed"] },
+    { name: "Cancelled", value: stats?.cancelledCount || 0, color: statusColors["Cancelled"] },
+  ];
+
+  const formatDateTime = (dateTime: string) => {
+    if (!dateTime || dateTime === "N/A") return "N/A";
+    try {
+      const date = new Date(dateTime);
+      return date.toLocaleString('en-US', { 
+        month: 'short', 
+        day: 'numeric', 
+        hour: '2-digit', 
+        minute: '2-digit' 
+      });
+    } catch {
+      return "N/A";
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-background text-foreground antialiased">
+    <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-card border-b border-border backdrop-blur-sm bg-card/95">
-        <div className="px-4 py-3 flex items-center justify-between max-w-7xl mx-auto">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg gradient-bg flex items-center justify-center">
-              <i className="fas fa-chart-line text-white text-sm"></i>
+      <header className="bg-card border-b border-border sticky top-0 z-40 backdrop-blur-sm bg-card/95">
+        <div className="px-4 py-4 max-w-7xl mx-auto">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">Medical Clinic Dashboard</h1>
+              <p className="text-sm text-muted-foreground">Client appointment tracking & analytics</p>
             </div>
-            <h1 className="text-lg font-semibold gradient-text">DataLens</h1>
+            <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center">
+              <Phone className="w-5 h-5 text-white" />
+            </div>
           </div>
-          <button 
-            className="w-10 h-10 rounded-lg hover:bg-muted flex items-center justify-center transition-colors"
-            data-testid="button-menu"
-          >
-            <MoreVertical className="w-5 h-5 text-muted-foreground" />
-          </button>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="px-4 py-6 max-w-7xl mx-auto safe-bottom">
-        {/* Welcome Section */}
-        <section className="mb-8">
-          <h2 className="text-2xl font-bold mb-2">Discover Your Data</h2>
-          <p className="text-muted-foreground">Upload your data and uncover insights instantly</p>
-        </section>
+      <main className="px-4 py-6 max-w-7xl mx-auto pb-8">
+        {/* KPI Cards */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+          <Card data-testid="kpi-total-calls">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <Phone className="w-4 h-4" />
+                Total Calls
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{stats?.totalCalls || 0}</div>
+            </CardContent>
+          </Card>
 
-        {/* File Upload Section */}
-        <section className="mb-8">
-          <FileUpload onFileUploaded={handleFileUploaded} />
-        </section>
+          <Card data-testid="kpi-bookings-confirmed">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <CheckCircle className="w-4 h-4" />
+                Bookings Confirmed
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold text-primary">{stats?.totalBookingsConfirmed || 0}</div>
+            </CardContent>
+          </Card>
 
-        {/* Show analysis results if we have data */}
-        {currentDataset && (
-          <>
-            {/* Quick Stats */}
-            <section className="mb-8">
-              <QuickStats dataset={currentDataset} />
-            </section>
+          <Card data-testid="kpi-avg-call-duration">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <Clock className="w-4 h-4" />
+                Avg Call Duration
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{stats?.averageCallDuration || "0:00"}</div>
+            </CardContent>
+          </Card>
 
-            {/* Key Insights */}
-            <section className="mb-8">
-              <KeyInsights 
-                insights={insights || []} 
-                isLoading={insightsLoading}
-                datasetId={currentDataset.id}
-              />
-            </section>
+          <Card data-testid="kpi-peak-call-time">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <TrendingUp className="w-4 h-4" />
+                Peak Call Time
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{stats?.peakCallTime || "N/A"}</div>
+            </CardContent>
+          </Card>
+        </div>
 
-            {/* Trend Analysis */}
-            <section className="mb-8">
-              <TrendChart datasetId={currentDataset.id} />
-            </section>
+        {/* Charts */}
+        <div className="grid md:grid-cols-3 gap-4 mb-6">
+          {/* Calls per Day */}
+          <Card className="md:col-span-2" data-testid="chart-calls-per-day">
+            <CardHeader>
+              <CardTitle className="text-base">Calls per Day</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={stats?.callsPerDay || []}>
+                  <XAxis 
+                    dataKey="date" 
+                    tick={{ fontSize: 12 }}
+                    tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  />
+                  <YAxis tick={{ fontSize: 12 }} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
 
-            {/* Distribution */}
-            <section className="mb-8">
-              <DistributionChart dataset={currentDataset} />
-            </section>
+          {/* Booking Conversion Rate */}
+          <Card data-testid="chart-conversion-rate">
+            <CardHeader>
+              <CardTitle className="text-base">Booking Conversion Rate</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col items-center justify-center h-[200px]">
+              <div className="text-5xl font-bold text-primary mb-2">{stats?.conversionRate || 0}%</div>
+              <p className="text-sm text-muted-foreground">Calls converted to bookings</p>
+            </CardContent>
+          </Card>
+        </div>
 
-            {/* Color Trends */}
-            <section className="mb-8">
-              <ColorTrends dataset={currentDataset} />
-            </section>
-
-            {/* Timeline */}
-            <section className="mb-8">
-              <Timeline datasets={datasets || []} />
-            </section>
-
-            {/* Export Section */}
-            <section className="mb-8">
-              <ExportSection dataset={currentDataset} />
-            </section>
-          </>
-        )}
-
-        {/* Empty State */}
-        {!currentDataset && !datasetsLoading && (!datasets || datasets.length === 0) && (
-          <div className="text-center py-12">
-            <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center mx-auto mb-6">
-              <i className="fas fa-chart-line text-4xl text-muted-foreground"></i>
+        {/* Cancelled vs Confirmed Chart */}
+        <Card className="mb-6" data-testid="chart-status-distribution">
+          <CardHeader>
+            <CardTitle className="text-base">Appointment Status Distribution</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col md:flex-row items-center gap-8">
+              <div className="w-48 h-48">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={statusData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={80}
+                      paddingAngle={5}
+                      dataKey="value"
+                    >
+                      {statusData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="flex-1 grid grid-cols-3 gap-4 w-full">
+                {statusData.map((item) => (
+                  <div key={item.name} className="text-center">
+                    <div className="flex items-center justify-center gap-2 mb-1">
+                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }}></div>
+                      <span className="text-sm font-medium">{item.name}</span>
+                    </div>
+                    <div className="text-2xl font-bold">{item.value}</div>
+                  </div>
+                ))}
+              </div>
             </div>
-            <h3 className="text-xl font-semibold mb-2">No Data Yet</h3>
-            <p className="text-muted-foreground mb-6">Upload your first dataset to start discovering insights</p>
-          </div>
-        )}
-      </main>
+          </CardContent>
+        </Card>
 
-      {/* Bottom Navigation */}
-      <BottomNavigation activeTab={activeNav} onTabChange={setActiveNav} />
+        {/* Appointments Table */}
+        <Card data-testid="appointments-table">
+          <CardHeader>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <CardTitle className="text-base">Appointments</CardTitle>
+              <div className="flex gap-2">
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="w-[140px]" data-testid="filter-status">
+                    <Filter className="w-4 h-4 mr-2" />
+                    <SelectValue placeholder="Filter Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="Confirmed">Confirmed</SelectItem>
+                    <SelectItem value="Not Confirmed">Not Confirmed</SelectItem>
+                    <SelectItem value="Cancelled">Cancelled</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setSortOrder(sortOrder === "desc" ? "asc" : "desc")}
+                  data-testid="sort-date"
+                >
+                  <ArrowUpDown className="w-4 h-4 mr-2" />
+                  {sortOrder === "desc" ? "Latest" : "Oldest"}
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="text-left py-3 px-2 text-sm font-medium text-muted-foreground">Date/Time</th>
+                    <th className="text-left py-3 px-2 text-sm font-medium text-muted-foreground">Client Info</th>
+                    <th className="text-left py-3 px-2 text-sm font-medium text-muted-foreground">Service Type</th>
+                    <th className="text-left py-3 px-2 text-sm font-medium text-muted-foreground">Status</th>
+                    <th className="text-left py-3 px-2 text-sm font-medium text-muted-foreground">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAppointments.map((apt, index) => (
+                    <tr key={index} className="border-b border-border hover:bg-muted/50" data-testid={`appointment-row-${index}`}>
+                      <td className="py-3 px-2">
+                        <div className="text-sm font-medium">{formatDateTime(apt.appointmentDateTime)}</div>
+                        <div className="text-xs text-muted-foreground">Called: {formatDateTime(apt.callDateTime)}</div>
+                      </td>
+                      <td className="py-3 px-2">
+                        <div className="text-sm font-medium">{apt.clientName}</div>
+                        <div className="text-xs text-muted-foreground">{apt.phone}</div>
+                      </td>
+                      <td className="py-3 px-2 text-sm">{apt.serviceType}</td>
+                      <td className="py-3 px-2">
+                        <span 
+                          className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                            apt.status === "Confirmed" ? "bg-primary/10 text-primary" :
+                            apt.status === "Cancelled" ? "bg-destructive/10 text-destructive" :
+                            "bg-muted text-muted-foreground"
+                          }`}
+                          data-testid={`status-${index}`}
+                        >
+                          {apt.status}
+                        </span>
+                      </td>
+                      <td className="py-3 px-2">
+                        <Button variant="ghost" size="sm" data-testid={`action-${index}`}>
+                          View
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      </main>
     </div>
   );
 }
